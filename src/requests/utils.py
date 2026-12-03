@@ -962,6 +962,28 @@ def default_headers() -> CaseInsensitiveDict[str]:
     )
 
 
+def _split_header_params(params: str) -> list[str]:
+    """Split a Link header parameter list on ``;`` while respecting double quotes.
+
+    A ``;`` that appears inside a quoted value is not treated as a separator, so
+    parameters such as ``title="a;b"`` survive intact.
+    """
+    parts: list[str] = []
+    current: list[str] = []
+    in_quotes = False
+    for char in params:
+        if char == '"':
+            in_quotes = not in_quotes
+            current.append(char)
+        elif char == ";" and not in_quotes:
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+    parts.append("".join(current))
+    return parts
+
+
 def parse_header_links(value: str) -> list[dict[str, str]]:
     """Return a list of parsed link headers proxies.
 
@@ -986,9 +1008,9 @@ def parse_header_links(value: str) -> list[dict[str, str]]:
 
         link: dict[str, str] = {"url": url.strip("<> '\"")}
 
-        for param in params.split(";"):
+        for param in _split_header_params(params):
             try:
-                key, value = param.split("=")
+                key, value = param.split("=", 1)
             except ValueError:
                 break
 
